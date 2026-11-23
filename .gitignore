@@ -1,0 +1,27 @@
+# Virtual environment
+.venv/
+env/
+venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Model artifacts (optional to keep or ignore; task requires saving model/model.pkl, but large binaries can be handled)
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# OS and Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

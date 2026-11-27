@@ -9,8 +9,8 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** `python -c "import pandas as pd; print(pd.read_csv('data/housing.csv').shape)"` → (20640, 10)
 
 ## Task 1 — Load & validate data (Handbook Step 1)
-- [ ] `src/config.py` (paths, seed, thresholds), `src/data.py` with `load_housing()` + `validate_schema()`
-- [ ] Merge second source into engineered features later (just load it here)
+- [x] `src/config.py` (paths, seed, thresholds), `src/data.py` with `load_housing()` + `validate_schema()`
+- [x] Merge second source into engineered features later (just load it here)
 **Check:** validation passes on real file; fails with a clear message when a column is removed.
 
 ## Task 2 — EDA notebook (Handbook Step 3)

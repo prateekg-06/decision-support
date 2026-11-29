@@ -10,9 +10,10 @@ __pycache__/
 *$py.class
 *.so
 
-# Jupyter Notebook checkpoints
+# Jupyter Notebook checkpoints & temp directories
 .ipynb_checkpoints/
 */.ipynb_checkpoints/*
+.tmp_*
 
 # Model artifacts (optional to keep or ignore; task requires saving model/model.pkl, but large binaries can be handled)
 # Distribution / packaging

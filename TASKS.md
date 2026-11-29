@@ -14,10 +14,10 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** validation passes on real file; fails with a clear message when a column is removed.
 
 ## Task 2 — EDA notebook (Handbook Step 3)
-- [ ] `notebooks/analysis.ipynb`: shape, dtypes, nulls, distributions, target cap, correlation heatmap,
+- [x] `notebooks/analysis.ipynb`: shape, dtypes, nulls, distributions, target cap, correlation heatmap,
       price by ocean_proximity, geo scatter of lat/long coloured by price
-- [ ] Written takeaways (markdown cells) listing key price drivers
-- [ ] Save heatmap + 2 other figures to `reports/figures/`
+- [x] Written takeaways (markdown cells) listing key price drivers
+- [x] Save heatmap + 2 other figures to `reports/figures/`
 **Check:** notebook runs top-to-bottom after "Restart & Run All".
 
 ## Task 3 — Feature engineering + preprocessing pipeline (Handbook Steps 2 & 4)

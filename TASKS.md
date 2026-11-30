@@ -21,8 +21,8 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** notebook runs top-to-bottom after "Restart & Run All".
 
 ## Task 3 — Feature engineering + preprocessing pipeline (Handbook Steps 2 & 4)
-- [ ] `src/features.py`: derived features, `dist_to_nearest_major_city` (haversine), `build_preprocessor()`
-- [ ] Feature selection note (correlation + importance) in notebook
+- [x] `src/features.py`: derived features, `dist_to_nearest_major_city` (haversine), `build_preprocessor()`
+- [x] Feature selection note (correlation + importance) in notebook
 **Check:** pipeline fit on train only; transforms a raw 1-row DataFrame without error; no NaNs after transform.
 
 ## Task 4 — Train & cross-validate (Handbook Step 5)

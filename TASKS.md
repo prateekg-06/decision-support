@@ -26,7 +26,7 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** pipeline fit on train only; transforms a raw 1-row DataFrame without error; no NaNs after transform.
 
 ## Task 4 — Train & cross-validate (Handbook Step 5)
-- [ ] `src/train.py`: split, 3 models in pipelines, 5-fold CV, comparison table (MAE/RMSE/R², mean±std)
+- [x] `src/train.py`: split, 3 models in pipelines, 5-fold CV, comparison table (MAE/RMSE/R², mean±std)
 - [ ] Optional: RandomizedSearchCV on best model
 **Check:** table printed; best model chosen by CV RMSE; seeds fixed so rerun gives same numbers.
 

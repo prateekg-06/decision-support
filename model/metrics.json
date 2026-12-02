@@ -1,0 +1,86 @@
+{
+  "best_model": "Random Forest",
+  "cv_results": [
+    {
+      "model": "Random Forest",
+      "mae_mean": 32301.8626002498,
+      "mae_std": 521.06215643576,
+      "rmse_mean": 49576.370011505554,
+      "rmse_std": 985.604821705668,
+      "r2_mean": 0.816089800218549,
+      "r2_std": 0.004523832284684757
+    },
+    {
+      "model": "Gradient Boosting",
+      "mae_mean": 36305.39837840632,
+      "mae_std": 652.332782362884,
+      "rmse_mean": 52458.449192959684,
+      "rmse_std": 1094.6792826847998,
+      "r2_mean": 0.7940683193516872,
+      "r2_std": 0.005982846883839725
+    },
+    {
+      "model": "Linear Regression",
+      "mae_mean": 48896.35622157713,
+      "mae_std": 958.2317063587237,
+      "rmse_mean": 67704.4544500483,
+      "rmse_std": 1308.7522085892604,
+      "r2_mean": 0.656802175381047,
+      "r2_std": 0.014222293770026427
+    }
+  ],
+  "test_metrics": {
+    "mae": 31144.791707848843,
+    "rmse": 48808.18443663602,
+    "r2": 0.8182064601542482
+  },
+  "feature_names": [
+    "longitude",
+    "latitude",
+    "housing_median_age",
+    "total_rooms",
+    "total_bedrooms",
+    "population",
+    "households",
+    "median_income",
+    "rooms_per_household",
+    "bedrooms_per_room",
+    "population_per_household",
+    "dist_to_nearest_major_city",
+    "ocean_proximity_<1H OCEAN",
+    "ocean_proximity_INLAND",
+    "ocean_proximity_ISLAND",
+    "ocean_proximity_NEAR BAY",
+    "ocean_proximity_NEAR OCEAN"
+  ],
+  "feature_importances": {
+    "median_income": 0.478883,
+    "ocean_proximity_INLAND": 0.137413,
+    "population_per_household": 0.118794,
+    "longitude": 0.050685,
+    "latitude": 0.049816,
+    "housing_median_age": 0.041453,
+    "dist_to_nearest_major_city": 0.031142,
+    "rooms_per_household": 0.023506,
+    "bedrooms_per_room": 0.022004,
+    "total_rooms": 0.011341,
+    "total_bedrooms": 0.010979,
+    "population": 0.010533,
+    "households": 0.009437,
+    "ocean_proximity_NEAR OCEAN": 0.002069,
+    "ocean_proximity_<1H OCEAN": 0.001066,
+    "ocean_proximity_NEAR BAY": 0.000787,
+    "ocean_proximity_ISLAND": 9.3e-05
+  },
+  "train_rows": 16512,
+  "test_rows": 4128,
+  "random_state": 42,
+  "training_date": "2026-12-02T04:58:24.151631+00:00",
+  "library_versions": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scikit_learn": "1.9.1",
+    "joblib": "1.6.0"
+  }
+}

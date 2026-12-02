@@ -31,8 +31,8 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** table printed; best model chosen by CV RMSE; seeds fixed so rerun gives same numbers.
 
 ## Task 5 — Evaluate & save (Handbook Steps 6 & 7a)
-- [ ] Final test MAE/RMSE/R², predicted-vs-actual + residual + feature-importance plots
-- [ ] `joblib.dump` full pipeline → `model/model.pkl`; write `model/metrics.json`
+- [x] Final test MAE/RMSE/R², predicted-vs-actual + residual + feature-importance plots
+- [x] `joblib.dump` full pipeline → `model/model.pkl`; write `model/metrics.json`
 **Check:** `joblib.load` in a fresh Python process predicts on a raw dict input.
 
 ## Task 6 — Business rules (Handbook functional req. 8 & 10)

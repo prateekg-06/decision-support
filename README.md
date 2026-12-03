@@ -2,7 +2,7 @@
 
 End-to-end machine learning decision support system built on the California Housing dataset. It combines strict schema validation, leakage-free `scikit-learn` feature engineering pipelines, 5-fold cross-validation model selection, a pure business-rule engine, and an interactive 4-tab Streamlit dashboard.
 
-> **Live Dashboard:** *Ready to deploy on Streamlit Community Cloud — see [Deployment](#-deploying-to-streamlit-community-cloud) below to add your live URL.*
+> **Live Dashboard:** [decision-support-ngpjp3vdbu2aahkgh7umk8.streamlit.app](https://decision-support-ngpjp3vdbu2aahkgh7umk8.streamlit.app/)
 
 ---
 

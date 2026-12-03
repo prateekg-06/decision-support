@@ -48,7 +48,7 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 
 ## Task 8 — Docs, deploy, polish (Handbook deliverables & submission)
 - [x] README: problem, dataset, pipeline diagram, results table, screenshots, limitations, run instructions
-- [ ] Deploy on Streamlit Community Cloud; add live link to README
+- [x] Deploy on Streamlit Community Cloud; add live link to README
 - [x] Final fresh-clone test of both commands
 - [ ] (Human) submit GitHub link + report, post LinkedIn update
 

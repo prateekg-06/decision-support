@@ -36,9 +36,9 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** `joblib.load` in a fresh Python process predicts on a raw dict input.
 
 ## Task 6 — Business rules (Handbook functional req. 8 & 10)
-- [ ] `src/rules.py`: `classify_deal(asking, predicted)`, `recommendation_text(...)`, `value_tier(...)`,
+- [x] `src/rules.py`: `classify_deal(asking, predicted)`, `recommendation_text(...)`, `value_tier(...)`,
       `caution_flags(...)`; thresholds from `config.py`
-- [ ] Small tests/asserted examples for each boundary (0.90, 1.10, 1.25) and the 480k caution flag
+- [x] Small tests/asserted examples for each boundary (0.90, 1.10, 1.25) and the 480k caution flag
 **Check:** tests pass.
 
 ## Task 7 — Streamlit dashboard (Handbook Steps 7b & 8)

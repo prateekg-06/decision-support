@@ -47,9 +47,9 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** `streamlit run app.py` loads; default inputs give a prediction + category; bad input shows friendly error.
 
 ## Task 8 — Docs, deploy, polish (Handbook deliverables & submission)
-- [ ] README: problem, dataset, pipeline diagram, results table, screenshots, limitations, run instructions
+- [x] README: problem, dataset, pipeline diagram, results table, screenshots, limitations, run instructions
 - [ ] Deploy on Streamlit Community Cloud; add live link to README
-- [ ] Final fresh-clone test of both commands
+- [x] Final fresh-clone test of both commands
 - [ ] (Human) submit GitHub link + report, post LinkedIn update
 
 ## Stretch (only after all above)

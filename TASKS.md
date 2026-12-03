@@ -42,8 +42,8 @@ Rule: finish a task, run its check, commit (`task-N: ...`), then move on.
 **Check:** tests pass.
 
 ## Task 7 — Streamlit dashboard (Handbook Steps 7b & 8)
-- [ ] `app.py` with 4 tabs per SPEC.md §6, cached model/data, input validation
-- [ ] Charts use saved model outputs; KPI tab shows real metrics from `metrics.json`
+- [x] `app.py` with 4 tabs per SPEC.md §6, cached model/data, input validation
+- [x] Charts use saved model outputs; KPI tab shows real metrics from `metrics.json`
 **Check:** `streamlit run app.py` loads; default inputs give a prediction + category; bad input shows friendly error.
 
 ## Task 8 — Docs, deploy, polish (Handbook deliverables & submission)

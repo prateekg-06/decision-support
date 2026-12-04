@@ -96,6 +96,21 @@ class FeatureEngineer(BaseEstimator, TransformerMixin):
         return np.array(features + ENGINEERED_NUMERIC_FEATURES)
 
 
+class PropertyFeatureEngineer(BaseEstimator, TransformerMixin):
+    """Derive per-property layout ratios inside the Phase 2 pipeline (zero serving skew)."""
+
+    def fit(self, X: pd.DataFrame, y: Optional[pd.Series] = None) -> "PropertyFeatureEngineer":
+        return self
+
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        X_out = X.copy()
+        beds = X_out["bed"].replace(0, np.nan)
+        X_out["sqft_per_bed"] = X_out["sqft"] / beds
+        X_out["bath_per_bed"] = X_out["bath"] / beds
+        X_out["total_rooms_est"] = X_out["bed"] + X_out["bath"]
+        return X_out
+
+
 def build_preprocessor(city_ref_df: Optional[pd.DataFrame] = None) -> Pipeline:
     """
     Construct the complete preprocessing pipeline.

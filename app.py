@@ -32,6 +32,7 @@ from src.data import load_housing
 from src.explain import explain_prediction
 from src.investment import analyze_investment, compare_properties
 from src.market_data import compute_region_summary, load_market_trends
+from src.property_train import PROPERTY_METRICS_PATH, PROPERTY_MODEL_PATH
 from src.rules import (
     caution_flags,
     classify_deal,
@@ -79,6 +80,27 @@ def load_metrics() -> Dict[str, Any]:
 def load_zillow_data() -> pd.DataFrame:
     """Load and cache contemporary Zillow CA metro home-value and rent trends."""
     return load_market_trends()
+
+
+@st.cache_resource
+def load_property_model() -> Any:
+    """Load the persisted individual property valuation pipeline."""
+    if not PROPERTY_MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Property model missing at {PROPERTY_MODEL_PATH}. Run `python -m src.property_train` first."
+        )
+    pipeline = joblib.load(PROPERTY_MODEL_PATH)
+    if hasattr(pipeline, "named_steps") and "model" in pipeline.named_steps:
+        if hasattr(pipeline.named_steps["model"], "n_jobs"):
+            pipeline.named_steps["model"].n_jobs = 1
+    return pipeline
+
+
+@st.cache_data
+def load_property_metrics() -> Dict[str, Any]:
+    """Load saved evaluation metrics and city list for the property valuation model."""
+    with open(PROPERTY_METRICS_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 @st.cache_data
@@ -151,15 +173,86 @@ def render_sidebar_inputs() -> Tuple[Dict[str, Any], float]:
     return row, float(asking_price)
 
 
+def render_individual_property_valuation(prop_model: Any, prop_metrics: Dict[str, Any]) -> None:
+    """Render Individual Property Valuation (Phase 2) using property-level features."""
+    cities = prop_metrics.get("cities", ["San Diego, CA", "Los Angeles, CA"])
+    default_city_idx = cities.index("San Diego, CA") if "San Diego, CA" in cities else 0
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    city = c1.selectbox("City", options=cities, index=default_city_idx)
+    bed = c2.number_input("Bedrooms", min_value=1, max_value=12, value=3, step=1)
+    bath = c3.number_input("Bathrooms", min_value=1.0, max_value=12.0, value=2.0, step=0.5)
+    sqft = c4.number_input("Built-up Area (sq ft)", min_value=200.0, max_value=20000.0, value=1800.0, step=50.0)
+    asking = c5.number_input("Property Asking Price ($)", min_value=10000.0, value=650000.0, step=10000.0)
+
+    input_df = pd.DataFrame([{"citi": city, "bed": float(bed), "bath": float(bath), "sqft": float(sqft)}])
+    predicted_price = float(prop_model.predict(input_df)[0])
+    category = classify_deal(asking, predicted_price)
+    diff_dollars, diff_pct = price_difference(asking, predicted_price)
+    rec_msg = recommendation_text(asking, predicted_price)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Predicted Property Value", f"${predicted_price:,.0f}")
+    m2.metric("Asking Price", f"${asking:,.0f}", delta=f"{diff_pct:+.1f}% vs fair value", delta_color="inverse")
+    m3.metric("Price Difference", f"${diff_dollars:+,.0f}")
+    m4.metric("Est. Fair $/sq ft", f"${predicted_price / sqft:,.0f}")
+
+    badge_fn = {
+        "Good deal": st.success,
+        "Fair price": st.info,
+        "Slightly overpriced": st.warning,
+        "Overpriced": st.error,
+    }.get(category, st.info)
+    badge_fn(rec_msg)
+
+    st.caption(
+        f"Model: **{prop_metrics['best_model']}** trained on {prop_metrics['train_rows']:,} SoCal listings "
+        f"({prop_metrics['num_cities']} cities) | Test R²: {prop_metrics['test_metrics']['r2']:.4f} | "
+        f"Test MAE: ${prop_metrics['test_metrics']['mae']:,.0f}"
+    )
+
+    if st.checkbox("Show SHAP explanation for this property", value=True, key="prop_shap"):
+        base_val, contrib_df = explain_prediction(prop_model, input_df)
+        top_contrib = contrib_df.iloc[::-1]
+        colors = ["#2ca02c" if v >= 0 else "#d62728" for v in top_contrib["Contribution ($)"]]
+        fig = go.Figure(
+            go.Bar(
+                x=top_contrib["Contribution ($)"],
+                y=top_contrib["Feature"],
+                orientation="h",
+                marker_color=colors,
+            )
+        )
+        fig.update_layout(
+            title=f"Property SHAP Contributions vs. Base Value (${base_val:,.0f})",
+            xaxis_title="Impact on Predicted Value ($)",
+            yaxis_title="Feature",
+            height=320,
+        )
+        st.plotly_chart(fig, width="stretch")
+
+
 def render_predict_tab(
     model: Any,
+    prop_model: Any,
+    prop_metrics: Dict[str, Any],
     metrics: Dict[str, Any],
     feature_ranges: Dict[str, Tuple[float, float]],
     input_row: Dict[str, Any],
     asking_price: float,
 ) -> None:
-    """Render Tab 1: live prediction, deal badge, caution flags, and SHAP explanation."""
-    st.subheader("Property Valuation & Deal Recommendation")
+    """Render Tab 1: switch cleanly between Individual Property (Phase 2) and 1990 Census models."""
+    mode = st.radio(
+        "Valuation Mode",
+        options=["Individual Property (Modern SoCal Listings)", "Neighborhood Block Group (1990 CA Census)"],
+        horizontal=True,
+    )
+    if mode.startswith("Individual Property"):
+        st.subheader("Individual Property Valuation & Deal Recommendation")
+        render_individual_property_valuation(prop_model, prop_metrics)
+        return
+
+    st.subheader("Neighborhood Block-Group Valuation (1990 Census)")
     errors = validate_user_inputs(input_row, asking_price)
     if errors:
         for err in errors:
@@ -377,6 +470,8 @@ def main() -> None:
 
     try:
         model = load_model()
+        prop_model = load_property_model()
+        prop_metrics = load_property_metrics()
         df = load_data()
         metrics = load_metrics()
         zillow_df = load_zillow_data()
@@ -392,7 +487,7 @@ def main() -> None:
     )
 
     with tab1:
-        render_predict_tab(model, metrics, feature_ranges, input_row, asking_price)
+        render_predict_tab(model, prop_model, prop_metrics, metrics, feature_ranges, input_row, asking_price)
     with tab2:
         render_market_trends_tab(df, zillow_df)
     with tab3:

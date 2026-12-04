@@ -1,14 +1,18 @@
 """
-Streamlit Decision Support Dashboard for California Housing Valuation.
+Streamlit Decision Support Dashboard for California Housing Valuation & Investment Intelligence.
 
-Integrates the saved scikit-learn pipeline (model/model.pkl), evaluation metrics
-(model/metrics.json), and pure business rules (src/rules.py) into 4 interactive tabs.
+Integrates:
+1. Persisted scikit-learn pipeline (model/model.pkl) + SHAP explanations (src/explain.py)
+2. Pure business rules (src/rules.py)
+3. Contemporary Zillow CA metro market trends (src/market_data.py)
+4. Investment return calculator & property comparison (src/investment.py)
 """
 import json
 from typing import Any, Dict, List, Tuple
 import joblib
-import matplotlib.pyplot as plt
 import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from src.config import (
@@ -25,6 +29,9 @@ from src.config import (
     VALID_OCEAN_PROXIMITIES,
 )
 from src.data import load_housing
+from src.explain import explain_prediction
+from src.investment import analyze_investment, compare_properties
+from src.market_data import compute_region_summary, load_market_trends
 from src.rules import (
     caution_flags,
     classify_deal,
@@ -66,6 +73,12 @@ def load_metrics() -> Dict[str, Any]:
         raise FileNotFoundError(f"Metrics file missing at {METRICS_PATH}. Run `python -m src.train` first.")
     with open(METRICS_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+@st.cache_data
+def load_zillow_data() -> pd.DataFrame:
+    """Load and cache contemporary Zillow CA metro home-value and rent trends."""
+    return load_market_trends()
 
 
 @st.cache_data
@@ -145,7 +158,7 @@ def render_predict_tab(
     input_row: Dict[str, Any],
     asking_price: float,
 ) -> None:
-    """Render Tab 1: live prediction, deal classification, caution flags, and top drivers."""
+    """Render Tab 1: live prediction, deal badge, caution flags, and SHAP explanation."""
     st.subheader("Property Valuation & Deal Recommendation")
     errors = validate_user_inputs(input_row, asking_price)
     if errors:
@@ -153,7 +166,8 @@ def render_predict_tab(
             st.error(err)
         return
 
-    predicted_price = float(model.predict(pd.DataFrame([input_row]))[0])
+    input_df = pd.DataFrame([input_row])
+    predicted_price = float(model.predict(input_df)[0])
     category = classify_deal(asking_price, predicted_price)
     diff_dollars, diff_pct = price_difference(asking_price, predicted_price)
     rec_msg = recommendation_text(asking_price, predicted_price)
@@ -174,51 +188,127 @@ def render_predict_tab(
     for flag in caution_flags(predicted_price, input_row=input_row, feature_ranges=feature_ranges):
         st.warning(f"Caution: {flag}")
 
-    st.markdown("### Top Global Price Drivers")
-    imp_dict = metrics.get("feature_importances", {})
-    top_df = pd.DataFrame(
-        list(imp_dict.items())[:8], columns=["Feature", "Importance"]
-    ).sort_values("Importance", ascending=True)
-    st.bar_chart(top_df.set_index("Feature"))
+    st.markdown("### Why This Valuation? (SHAP Feature Contributions)")
+    if st.checkbox("Show per-prediction SHAP explanation", value=True):
+        base_val, contrib_df = explain_prediction(model, input_df)
+        top_contrib = contrib_df.head(8).iloc[::-1]
+        colors = ["#2ca02c" if v >= 0 else "#d62728" for v in top_contrib["Contribution ($)"]]
+        fig = go.Figure(
+            go.Bar(
+                x=top_contrib["Contribution ($)"],
+                y=top_contrib["Feature"],
+                orientation="h",
+                marker_color=colors,
+            )
+        )
+        fig.update_layout(
+            title=f"Top SHAP Contributions vs. Base Value (${base_val:,.0f})",
+            xaxis_title="Impact on Predicted Value ($)",
+            yaxis_title="Feature",
+            height=360,
+        )
+        st.plotly_chart(fig, width="stretch")
 
 
-def render_market_trends_tab(df: pd.DataFrame) -> None:
-    """Render Tab 2: interactive filters, price by ocean proximity, income scatter, and map."""
-    st.subheader("California Housing Market Trends (1990 Census)")
-    col_f1, col_f2 = st.columns(2)
-    selected_ocean = col_f1.multiselect(
-        "Filter by Ocean Proximity",
-        options=VALID_OCEAN_PROXIMITIES,
-        default=VALID_OCEAN_PROXIMITIES,
+def render_market_trends_tab(df: pd.DataFrame, zillow_df: pd.DataFrame) -> None:
+    """Render Tab 2: contemporary Zillow CA metro trends (Plotly) + 1990 Census exploration."""
+    st.subheader("Contemporary California Market Trends (Zillow Research)")
+    regions = sorted(zillow_df["region"].unique().tolist())
+    default_idx = regions.index("San Francisco, CA") if "San Francisco, CA" in regions else 0
+    selected_region = st.selectbox("Select California Metro", options=regions, index=default_idx)
+
+    summary = compute_region_summary(zillow_df, selected_region)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Typical Home Value", f"${summary['latest_home_value']:,.0f}", help=f"As of {summary['latest_date']}")
+    rent_str = f"${summary['latest_monthly_rent']:,.0f}/mo" if summary["latest_monthly_rent"] else "N/A"
+    m2.metric("Typical Monthly Rent", rent_str)
+    yoy_str = f"{summary['yoy_appreciation_pct']:+.2f}%" if summary["yoy_appreciation_pct"] is not None else "N/A"
+    m3.metric("1-Year Appreciation", yoy_str, delta=summary["market_direction"])
+    five_yr_str = f"{summary['five_year_appreciation_pct']:+.2f}%" if summary["five_year_appreciation_pct"] is not None else "N/A"
+    m4.metric("5-Year Appreciation", five_yr_str)
+
+    region_series = zillow_df[zillow_df["region"] == selected_region]
+    fig_val = px.line(
+        region_series,
+        x="date",
+        y="home_value",
+        title=f"{selected_region} — Typical Home Value (2018–2026)",
+        labels={"date": "Date", "home_value": "Home Value ($)"},
     )
+    st.plotly_chart(fig_val, width="stretch")
+
+    st.divider()
+    st.subheader("1990 Census Spatial & Income Explorer")
+    col_f1, col_f2 = st.columns(2)
+    selected_ocean = col_f1.multiselect("Filter by Ocean Proximity", options=VALID_OCEAN_PROXIMITIES, default=VALID_OCEAN_PROXIMITIES)
     inc_min, inc_max = float(df["median_income"].min()), float(df["median_income"].max())
     income_range = col_f2.slider("Median Income Range ($10,000s)", inc_min, inc_max, (inc_min, inc_max))
 
-    filtered = df[
-        df["ocean_proximity"].isin(selected_ocean)
-        & df["median_income"].between(income_range[0], income_range[1])
-    ]
+    filtered = df[df["ocean_proximity"].isin(selected_ocean) & df["median_income"].between(income_range[0], income_range[1])]
     if filtered.empty:
         st.info("No block groups match the selected filters.")
         return
 
     c1, c2 = st.columns(2)
     with c1:
-        st.markdown("**Median House Value by Ocean Proximity**")
         ocean_avg = filtered.groupby("ocean_proximity")["median_house_value"].median().sort_values(ascending=False)
         st.bar_chart(ocean_avg)
     with c2:
-        st.markdown("**House Value vs. Median Income (Sampled)**")
-        sample = filtered.sample(min(2000, len(filtered)), random_state=42)
-        st.scatter_chart(sample, x="median_income", y="median_house_value", color="ocean_proximity")
+        map_df = filtered[["latitude", "longitude"]].rename(columns={"longitude": "lon", "latitude": "lat"})
+        st.map(map_df.sample(min(2500, len(map_df)), random_state=42))
 
-    st.markdown("**Geographic Distribution of Filtered Block Groups**")
-    map_df = filtered[["latitude", "longitude"]].rename(columns={"longitude": "lon", "latitude": "lat"})
-    st.map(map_df.sample(min(3000, len(map_df)), random_state=42))
+
+def render_investment_tab() -> None:
+    """Render Tab 3: Investment Return Calculator & Side-by-Side Property Comparison."""
+    st.subheader("Investment Return Calculator")
+    c1, c2, c3, c4 = st.columns(4)
+    purchase_price = c1.number_input("Purchase Price ($)", min_value=10000.0, value=350000.0, step=10000.0)
+    down_payment = c2.number_input("Down Payment ($)", min_value=0.0, max_value=float(purchase_price), value=70000.0, step=5000.0)
+    monthly_rent = c3.number_input("Monthly Rental Income ($)", min_value=0.0, value=2600.0, step=100.0)
+    interest_rate = c4.number_input("Mortgage Rate (%)", min_value=0.0, max_value=20.0, value=6.5, step=0.25)
+
+    e1, e2, e3, e4 = st.columns(4)
+    maint = e1.number_input("Monthly Maintenance ($)", min_value=0.0, value=200.0, step=25.0)
+    tax = e2.number_input("Monthly Property Tax ($)", min_value=0.0, value=300.0, step=25.0)
+    ins = e3.number_input("Monthly Insurance ($)", min_value=0.0, value=120.0, step=20.0)
+    term_years = int(e4.number_input("Loan Term (years)", min_value=5, max_value=40, value=30, step=5))
+
+    res = analyze_investment(purchase_price, down_payment, monthly_rent, maint, tax, ins, interest_rate, term_years)
+
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric("Annual NOI", f"${res['annual_noi']:,.0f}")
+    k2.metric("Gross Yield", f"{res['gross_rental_yield_pct']:.2f}%")
+    k3.metric("Net Yield / Cap Rate", f"{res['net_rental_yield_pct']:.2f}%")
+    k4.metric("Annual Cash Flow", f"${res['annual_cash_flow']:+,.0f}")
+    k5.metric("Cash-on-Cash ROI", f"{res['cash_on_cash_return_pct']:+.2f}%")
+    st.caption(
+        f"Monthly Mortgage (P&I): **${res['monthly_mortgage']:,.0f}** | "
+        f"Monthly Operating Expenses: **${res['monthly_opex']:,.0f}** | "
+        f"Break-Even Monthly Rent: **${res['break_even_monthly_rent']:,.0f}**"
+    )
+
+    st.divider()
+    st.subheader("Side-by-Side Property Comparison")
+    default_props = pd.DataFrame([
+        {"name": "Property A (Bay Condo)", "price": 450000, "bedrooms": 2, "area_sqft": 1100, "monthly_rent": 3100, "monthly_opex": 650},
+        {"name": "Property B (Sacramento SFH)", "price": 340000, "bedrooms": 3, "area_sqft": 1550, "monthly_rent": 2450, "monthly_opex": 520},
+        {"name": "Property C (Fresno Duplex)", "price": 290000, "bedrooms": 3, "area_sqft": 1400, "monthly_rent": 2300, "monthly_opex": 480},
+    ])
+    edited_df = st.data_editor(default_props, num_rows="dynamic", width="stretch")
+    if not edited_df.empty:
+        try:
+            comp_df, winners = compare_properties(edited_df.to_dict(orient="records"))
+            st.dataframe(comp_df, width="stretch", hide_index=True)
+            w1, w2, w3 = st.columns(3)
+            w1.success(f"Lowest $/sq ft: **{winners['lowest_price_per_sqft']}**")
+            w2.success(f"Highest Net Yield: **{winners['highest_net_yield']}**")
+            w3.info(f"Most Affordable: **{winners['most_affordable']}**")
+        except ValueError as exc:
+            st.error(str(exc))
 
 
 def render_kpis_tab(scored_df: pd.DataFrame, cutoffs: Tuple[float, float], metrics: Dict[str, Any]) -> None:
-    """Render Tab 3: portfolio KPIs, tercile value tiers, test metrics, and CV comparison."""
+    """Render Tab 4: portfolio KPIs, tercile value tiers, test metrics, and CV comparison."""
     st.subheader("Business KPIs & Model Performance")
     preds = scored_df["predicted_value"]
 
@@ -249,7 +339,7 @@ def render_kpis_tab(scored_df: pd.DataFrame, cutoffs: Tuple[float, float], metri
 
 
 def render_model_data_tab(metrics: Dict[str, Any]) -> None:
-    """Render Tab 4: saved diagnostic plots, data caveats, and decision-support limitations."""
+    """Render Tab 5: saved diagnostic plots, data caveats, and decision-support limitations."""
     st.subheader("Model Diagnostics & Data Caveats")
     c1, c2 = st.columns(2)
     for col, fname, caption in [
@@ -273,25 +363,23 @@ def render_model_data_tab(metrics: Dict[str, Any]) -> None:
     st.info(
         f"- **Target Cap (${TARGET_CAP_VALUE:,.0f}):** 965 block groups (~4.7%) are capped at $500,001, "
         "so predictions near or above $480,000 may underestimate true market value.\n"
-        "- **Historical 1990 Census Data:** Dollar amounts reflect 1990 California block-group averages, "
-        "not individual modern property appraisals.\n"
-        "- **Associational, Not Causal:** Feature importances show predictive association, not causal impact."
+        "- **Historical 1990 Census Data (ML Model) vs. Contemporary Zillow Data (Market Trends):** "
+        "The ML valuation model predicts 1990 census block-group medians, while the Market Trends tab uses 2018–2026 Zillow metro indices.\n"
+        "- **Associational, Not Causal:** SHAP and feature importances show predictive contribution, not causal impact."
     )
-    st.caption(
-        f"Active model: **{metrics['best_model']}** | Trained: {metrics['training_date'][:10]} | "
-        f"Test MAE: ${metrics['test_metrics']['mae']:,.0f}"
-    )
+    st.caption(f"Active model: **{metrics['best_model']}** | Trained: {metrics['training_date'][:10]} | Test MAE: ${metrics['test_metrics']['mae']:,.0f}")
 
 
 def main() -> None:
     """Entry point for the Streamlit dashboard."""
-    st.title("California Housing Decision Support System")
-    st.caption("Fair-value estimation, deal classification, and market analytics powered by scikit-learn.")
+    st.title("California Housing Decision Support & Investment Platform")
+    st.caption("Fair-value estimation, SHAP explainability, Zillow market trends, and investment ROI analytics.")
 
     try:
         model = load_model()
         df = load_data()
         metrics = load_metrics()
+        zillow_df = load_zillow_data()
         scored_df, cutoffs = get_scored_data(model, df)
         feature_ranges = get_training_ranges(df)
     except Exception as exc:
@@ -299,15 +387,19 @@ def main() -> None:
         return
 
     input_row, asking_price = render_sidebar_inputs()
-    tab1, tab2, tab3, tab4 = st.tabs(["Predict", "Market trends", "Business KPIs", "Model & data"])
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
+        ["Predict & Explain", "Market Trends", "Investment & Compare", "Business KPIs", "Model & Data"]
+    )
 
     with tab1:
         render_predict_tab(model, metrics, feature_ranges, input_row, asking_price)
     with tab2:
-        render_market_trends_tab(df)
+        render_market_trends_tab(df, zillow_df)
     with tab3:
-        render_kpis_tab(scored_df, cutoffs, metrics)
+        render_investment_tab()
     with tab4:
+        render_kpis_tab(scored_df, cutoffs, metrics)
+    with tab5:
         render_model_data_tab(metrics)
 
 

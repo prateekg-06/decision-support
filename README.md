@@ -169,7 +169,20 @@ python -m src.train
 
 # 5. Launch the Streamlit dashboard
 streamlit run app.py
+
+# 6. (Optional) Launch the FastAPI REST API
+uvicorn src.api:app --reload
 ```
+
+---
+
+## 10. Platform Upgrades (Phases 1–3)
+
+- **Individual Property Valuation (`src/property_train.py`, `model/property_model.pkl`):** Dedicated Random Forest + `TargetEncoder` pipeline trained on `15,474` contemporary SoCal listings across `415` cities (`bed`, `bath`, `sqft`, `citi`; Test $R^2$: **0.6543**, MAE: **\$149,045.16**).
+- **Explainable AI (`src/explain.py`):** Per-prediction `TreeExplainer` SHAP contributions rendered interactively with Plotly.
+- **Contemporary Market Trends (`src/market_data.py`, `data/ca_market_trends.csv`):** Zillow Research ZHVI & ZORI (`2018–2026`, `34` CA metros) with 1Y/5Y appreciation and market direction.
+- **Investment & Comparison (`src/investment.py`):** Annual NOI, Gross/Net Yield, Cap Rate, Mortgage P&I, Cash-on-Cash ROI, Break-Even Rent, and side-by-side property comparison.
+- **REST API & CI/CD (`src/api.py`, `.github/workflows/`):** FastAPI endpoints (`/health`, `/predict/property`, `/predict/census`, `/investment/analyze`), automated CI test & leakage suite (`ci.yml`), and weekly Zillow data refresh (`refresh_market_data.yml`).
 
 ---
 
